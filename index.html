@@ -239,7 +239,7 @@ function lireImage(fichier) {
     const url = URL.createObjectURL(fichier);
     const img = new Image();
     img.onload = () => {
-      const max = 2000; // limite la taille pour garder un PDF raisonnable
+      const max = 1600; // limite la taille pour garder un PDF léger (important sur téléphone)
       const echelle = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
       const l = Math.round(img.naturalWidth * echelle);
       const h = Math.round(img.naturalHeight * echelle);
@@ -250,7 +250,7 @@ function lireImage(fichier) {
       ctx.fillRect(0, 0, l, h);
       ctx.drawImage(img, 0, 0, l, h);
       URL.revokeObjectURL(url);
-      resolve({ id: prochainId++, nom: fichier.name, dataUrl: canvas.toDataURL("image/jpeg", 0.88), canvas: canvas, largeur: l, hauteur: h });
+      resolve({ id: prochainId++, nom: fichier.name, dataUrl: canvas.toDataURL("image/jpeg", 0.8), canvas: canvas, largeur: l, hauteur: h });
     };
     img.onerror = () => { URL.revokeObjectURL(url); reject(); };
     img.src = url;
@@ -319,7 +319,7 @@ document.querySelectorAll('input[name="parPage"]').forEach((r) => r.addEventList
 
 /* Recadre l'image au format de la case (largeur x hauteur en mm), centré */
 function recadrer(im, largeurMm, hauteurMm) {
-  const pxParMm = 6; // ~150 dpi
+  const pxParMm = 5; // ~127 dpi
   const w = Math.round(largeurMm * pxParMm);
   const h = Math.round(hauteurMm * pxParMm);
   const echelle = Math.max(w / im.largeur, h / im.hauteur);
@@ -327,7 +327,7 @@ function recadrer(im, largeurMm, hauteurMm) {
   const canvas = document.createElement("canvas");
   canvas.width = w; canvas.height = h;
   canvas.getContext("2d").drawImage(im.canvas, (im.largeur - sw) / 2, (im.hauteur - sh) / 2, sw, sh, 0, 0, w, h);
-  return canvas.toDataURL("image/jpeg", 0.88);
+  return canvas.toDataURL("image/jpeg", 0.8);
 }
 
 /* ================== GÉNÉRATION DU PDF ================== */
@@ -385,8 +385,11 @@ $("btnEnvoyer").addEventListener("click", async () => {
   const bouton = $("btnEnvoyer");
   bouton.disabled = true;
   afficher("Envoi en cours…");
+  let tailleMo = "?";
   try {
     const blob = genererPdf().output("blob");
+    tailleMo = (blob.size / 1048576).toFixed(1);
+    afficher("Envoi en cours… (PDF de " + tailleMo + " Mo)");
     const donnees = new FormData();
     donnees.append("email", email);
     donnees.append("file", blob, "images.pdf");
@@ -394,7 +397,11 @@ $("btnEnvoyer").addEventListener("click", async () => {
     if (!reponse.ok) throw new Error("HTTP " + reponse.status);
     afficher("Opération effectuée et transmise à " + email, "ok");
   } catch (e) {
-    afficher("Échec de l'envoi : " + e.message, "erreur");
+    // "Failed to fetch" = le navigateur n'a pas pu joindre ou lire la réponse du serveur
+    const detail = e instanceof TypeError
+      ? "connexion impossible avec le serveur (réseau, fichier trop lourd ou serveur inaccessible). PDF : " + tailleMo + " Mo"
+      : e.message;
+    afficher("Échec de l'envoi : " + detail, "erreur");
   } finally {
     bouton.disabled = images.length === 0;
   }
