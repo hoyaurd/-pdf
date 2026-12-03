@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Images en PDF</title>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#2563eb">
+<link rel="icon" href="/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="description" content="Importez vos images, choisissez 1 ou 2 images par page, puis enregistrez ou envoyez le PDF par e-mail.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --fond: #f6f6f4;
+    --surface: #ffffff;
+    --encre: #111418;
+    --discret: #6b7280;
+    --leger: #9ca3af;
+    --trait: #e7e7e4;
+    --piste: #efefec;
+    --focus: #2563eb;
+    --bleu: #2563eb;
+    --bleu-fonce: #1d4ed8;
+    --bleu-pale: #eaf1ff;
+    --erreur: #c0262d;
+    --ok: #15803d;
+    --rayon: 16px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--fond); color: var(--encre); line-height: 1.55;
+    font-family: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  main { max-width: 640px; margin: 0 auto; padding: 56px 20px 72px; }
+
+  /* En-tête : titre grand, sans bandeau */
+  h1 { margin: 0 0 10px; font-size: clamp(2rem, 6vw, 2.75rem); line-height: 1.1; font-weight: 700; letter-spacing: -.03em; }
+  .intro { margin: 0 0 36px; color: var(--discret); font-size: 1.05rem; max-width: 44ch; }
+
+  .panneau { background: var(--surface); border: 1px solid var(--trait); border-radius: 20px; }
+  .etape { padding: 28px; }
+  .etape + .etape { border-top: 1px solid var(--trait); }
+
+  h2 { margin: 0 0 16px; font-size: 1.1rem; font-weight: 600; letter-spacing: -.01em; }
+  .num { color: var(--bleu); font-weight: 600; margin-right: 8px; }
+  .aide { margin: 20px 0 8px; font-size: .9rem; color: var(--discret); }
+  .aide.premier { margin-top: 0; }
+
+  /* Import */
+  #zone {
+    display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
+    border: 1.5px dashed #cfcfca; border-radius: var(--rayon); padding: 36px 16px; cursor: pointer;
+    background: var(--fond); color: var(--discret); font-size: .95rem; transition: border-color .15s, background .15s;
+  }
+  #zone strong { color: var(--bleu-fonce); font-weight: 600; font-size: 1.02rem; }
+  #zone:hover, #zone.survol { border-color: var(--bleu); background: var(--bleu-pale); }
+  #zone:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+  #fichiers { position: absolute; width: 1px; height: 1px; opacity: 0; }
+
+  #liste { list-style: none; margin: 18px 0 0; padding: 0; }
+  #liste li {
+    display: grid; grid-template-columns: 52px 1fr auto; gap: 14px; align-items: center; padding: 10px 0;
+  }
+  #liste li + li { border-top: 1px solid var(--trait); }
+  #liste img { width: 52px; height: 52px; object-fit: cover; border-radius: 10px; background: var(--piste); }
+  .nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .95rem; font-weight: 500; }
+  .page { font-size: .82rem; color: var(--discret); }
+  .vide { color: var(--discret); margin: 16px 0 0; font-size: .92rem; }
+
+  /* Choix : piste grise, option active en blanc */
+  .choix { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; background: var(--piste); border-radius: 14px; }
+  .choix label { display: block; padding: 12px 14px; border-radius: 11px; cursor: pointer; transition: background .15s; }
+  .choix input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .choix label:hover { background: rgba(255, 255, 255, .55); }
+  .choix label:has(input:checked) { background: #fff; box-shadow: inset 0 0 0 1.5px var(--bleu); }
+  .choix label:has(input:checked) .t { color: var(--bleu-fonce); }
+  .choix label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .choix .t { display: block; font-weight: 600; font-size: .98rem; }
+  .choix .s { display: block; font-size: .82rem; color: var(--discret); line-height: 1.35; margin-top: 2px; }
+
+  input[type="email"] {
+    width: 100%; padding: 14px 16px; font: inherit; font-size: 1rem; color: var(--encre);
+    border: 1.5px solid var(--trait); border-radius: 12px; background: #fff;
+  }
+  input[type="email"]::placeholder { color: var(--leger); }
+  input[type="email"]:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; border-color: var(--focus); }
+
+  /* Boutons */
+  button {
+    font: inherit; font-weight: 600; border-radius: 12px; padding: 13px 20px; min-height: 48px; cursor: pointer;
+    border: 1.5px solid var(--bleu); background: var(--bleu); color: #fff; transition: background .15s, transform .05s;
+  }
+  button:hover:not(:disabled) { background: var(--bleu-fonce); border-color: var(--bleu-fonce); }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button.secondaire { background: #fff; color: var(--bleu-fonce); }
+  button.secondaire:hover:not(:disabled) { background: var(--bleu-pale); border-color: var(--bleu); }
+  button:disabled { opacity: .35; cursor: not-allowed; }
+  button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .outils { display: flex; gap: 2px; }
+  .outils button {
+    min-width: 40px; min-height: 40px; padding: 4px; font-weight: 400; border: 0; border-radius: 10px;
+    background: transparent; color: var(--discret);
+  }
+  .outils button:hover:not(:disabled) { background: var(--bleu-pale); border: 0; color: var(--bleu-fonce); }
+
+  .resume { margin: 0 0 16px; font-weight: 600; color: var(--bleu-fonce); }
+  .actions { display: flex; gap: 12px; }
+  .actions button { flex: 1; }
+  #message { margin: 16px 0 0; font-size: .95rem; color: var(--discret); }
+  #message:empty { display: none; }
+  /* Alertes : réussite (vert) et erreur (rouge), bien visibles */
+  #message.ok, #message.erreur {
+    padding: 16px 18px; border-radius: 12px; border: 1.5px solid; font-size: 1.05rem; font-weight: 600;
+  }
+  #message.ok { color: #14532d; background: #e8f7ee; border-color: #22a35a; }
+  #message.erreur { color: #8f1d22; background: #fdecec; border-color: #e0555b; }
+
+  @media (max-width: 520px) {
+    main { padding: 36px 16px 56px; }
+    .etape { padding: 22px 18px; }
+    .choix, .actions { grid-template-columns: 1fr; flex-direction: column; }
+    #liste li { grid-template-columns: 44px 1fr; }
+    #liste img { width: 44px; height: 44px; }
+    .outils { grid-column: 1 / -1; justify-content: flex-end; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Images en PDF</h1>
+  <p class="intro">Regroupez vos images dans un PDF, puis téléchargez-le ou envoyez-le par e-mail.</p>
+
+  <div class="panneau">
+    <section class="etape">
+      <h2><span class="num">1</span>Ajoutez vos images</h2>
+      <label id="zone" for="fichiers">
+        <strong>Cliquez pour choisir vos images</strong>
+        <span>ou déposez-les ici (JPG, PNG, WebP)</span>
+        <input id="fichiers" type="file" accept="image/*" multiple>
+      </label>
+      <p id="vide" class="vide">Aucune image pour le moment.</p>
+      <ol id="liste"></ol>
+    </section>
+
+    <section class="etape">
+      <h2><span class="num">2</span>Choisissez la mise en page</h2>
+      <p class="aide premier">Images par page</p>
+      <div class="choix" role="radiogroup" aria-label="Nombre d'images par page">
+        <label>
+          <input type="radio" name="parPage" value="1" checked>
+          <span class="t">1 par page</span><span class="s">Une image sur toute la page</span>
+        </label>
+        <label>
+          <input type="radio" name="parPage" value="2">
+          <span class="t">2 par page</span><span class="s">Deux images, l'une sous l'autre</span>
+        </label>
+      </div>
+      <p class="aide">Taille des images</p>
+      <div class="choix" role="radiogroup" aria-label="Taille des images">
+        <label>
+          <input type="radio" name="ajust" value="rogner" checked>
+          <span class="t">Même taille</span><span class="s">Les images sont rognées pour remplir la case</span>
+        </label>
+        <label>
+          <input type="radio" name="ajust" value="entier">
+          <span class="t">Image entière</span><span class="s">Rien n'est coupé, les tailles peuvent varier</span>
+        </label>
+      </div>
+    </section>
+
+    <section class="etape">
+      <h2><span class="num">3</span>Adresse e-mail</h2>
+      <p class="aide premier"><label for="email">Nécessaire seulement pour l'envoi du PDF.</label></p>
+      <input id="email" type="email" placeholder="nom@exemple.com" autocomplete="email">
+    </section>
+
+    <section class="etape">
+      <h2><span class="num">4</span>Terminez</h2>
+      <p id="resume" class="resume"></p>
+      <div class="actions">
+        <button id="btnEnregistrer" type="button" class="secondaire" disabled>Enregistrer le PDF</button>
+        <button id="btnEnvoyer" type="button" disabled>Envoyer par e-mail</button>
+      </div>
+      <p id="message" role="status" aria-live="polite"></p>
+    </section>
+  </div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+/* ================== CONFIGURATION ==================
+   L'envoi par e-mail nécessite un serveur. Collez ici l'URL de votre
+   webhook (par exemple un nœud Webhook n8n en POST) qui reçoit :
+   - le champ "email"  : l'adresse du destinataire
+   - le fichier "file" : le PDF
+   Tant que cette ligne est vide, le bouton Envoyer affiche une erreur
+   claire : aucun envoi n'est simulé. */
+const WEBHOOK_URL = "https://yeolevi.app.n8n.cloud/webhook/envoyer-pdf";
+
+/* ================== ÉTAT ================== */
+let images = []; // { id, nom, dataUrl, largeur, hauteur }
+let prochainId = 1;
+
+const $ = (id) => document.getElementById(id);
+const liste = $("liste");
+const message = $("message");
+
+/* ================== IMPORT ================== */
+$("fichiers").addEventListener("change", (e) => ajouterFichiers(e.target.files));
+
+const zone = $("zone");
+["dragenter", "dragover"].forEach((ev) =>
+  zone.addEventListener(ev, (e) => { e.preventDefault(); zone.classList.add("survol"); }));
+["dragleave", "drop"].forEach((ev) =>
+  zone.addEventListener(ev, (e) => { e.preventDefault(); zone.classList.remove("survol"); }));
+zone.addEventListener("drop", (e) => ajouterFichiers(e.dataTransfer.files));
+
+async function ajouterFichiers(fichiers) {
+  const valides = Array.from(fichiers).filter((f) => f.type.startsWith("image/"));
+  if (valides.length === 0) { afficher("Aucun fichier image valide.", "erreur"); return; }
+  afficher("Chargement…");
+  for (const f of valides) {
+    try { images.push(await lireImage(f)); }
+    catch { afficher("Impossible de lire « " + f.name + " ».", "erreur"); return; }
+  }
+  $("fichiers").value = "";
+  afficher("");
+  dessiner();
+}
+
+/* Lit l'image et la convertit en JPEG (fond blanc) : formats uniformes, PDF plus léger */
+function lireImage(fichier) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(fichier);
+    const img = new Image();
+    img.onload = () => {
+      const max = 2000; // limite la taille pour garder un PDF raisonnable
+      const echelle = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const l = Math.round(img.naturalWidth * echelle);
+      const h = Math.round(img.naturalHeight * echelle);
+      const canvas = document.createElement("canvas");
+      canvas.width = l; canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, l, h);
+      ctx.drawImage(img, 0, 0, l, h);
+      URL.revokeObjectURL(url);
+      resolve({ id: prochainId++, nom: fichier.name, dataUrl: canvas.toDataURL("image/jpeg", 0.88), canvas: canvas, largeur: l, hauteur: h });
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(); };
+    img.src = url;
+  });
+}
+
+/* ================== LISTE / ORDRE ================== */
+function parPage() {
+  return Number(document.querySelector('input[name="parPage"]:checked').value);
+}
+
+function dessiner() {
+  liste.innerHTML = "";
+  const n = parPage();
+  images.forEach((im, i) => {
+    const li = document.createElement("li");
+
+    const vignette = document.createElement("img");
+    vignette.src = im.dataUrl;
+    vignette.alt = "";
+
+    const texte = document.createElement("div");
+    const nom = document.createElement("div");
+    nom.className = "nom"; nom.textContent = im.nom;
+    const page = document.createElement("div");
+    page.className = "page"; page.textContent = "Page " + (Math.floor(i / n) + 1);
+    texte.append(nom, page);
+
+    const outils = document.createElement("div");
+    outils.className = "outils";
+    outils.append(
+      bouton("↑", "Monter " + im.nom, i === 0, () => deplacer(i, -1)),
+      bouton("↓", "Descendre " + im.nom, i === images.length - 1, () => deplacer(i, 1)),
+      bouton("✕", "Retirer " + im.nom, false, () => { images.splice(i, 1); dessiner(); })
+    );
+
+    li.append(vignette, texte, outils);
+    liste.append(li);
+  });
+
+  $("vide").hidden = images.length > 0;
+  const aDesImages = images.length > 0;
+  $("btnEnregistrer").disabled = !aDesImages;
+  $("btnEnvoyer").disabled = !aDesImages;
+  const pages = Math.ceil(images.length / n);
+  $("resume").textContent = aDesImages
+    ? images.length + (images.length > 1 ? " images" : " image") + " · " + pages + (pages > 1 ? " pages" : " page")
+    : "Ajoutez au moins une image pour continuer.";
+}
+
+function bouton(symbole, libelle, desactive, action) {
+  const b = document.createElement("button");
+  b.type = "button"; b.textContent = symbole; b.disabled = desactive;
+  b.setAttribute("aria-label", libelle);
+  b.addEventListener("click", action);
+  return b;
+}
+
+function deplacer(i, sens) {
+  const j = i + sens;
+  [images[i], images[j]] = [images[j], images[i]];
+  dessiner();
+}
+
+document.querySelectorAll('input[name="parPage"]').forEach((r) => r.addEventListener("change", dessiner));
+
+/* Recadre l'image au format de la case (largeur x hauteur en mm), centré */
+function recadrer(im, largeurMm, hauteurMm) {
+  const pxParMm = 6; // ~150 dpi
+  const w = Math.round(largeurMm * pxParMm);
+  const h = Math.round(hauteurMm * pxParMm);
+  const echelle = Math.max(w / im.largeur, h / im.hauteur);
+  const sw = w / echelle, sh = h / echelle;
+  const canvas = document.createElement("canvas");
+  canvas.width = w; canvas.height = h;
+  canvas.getContext("2d").drawImage(im.canvas, (im.largeur - sw) / 2, (im.hauteur - sh) / 2, sw, sh, 0, 0, w, h);
+  return canvas.toDataURL("image/jpeg", 0.88);
+}
+
+/* ================== GÉNÉRATION DU PDF ================== */
+function genererPdf() {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+  const L = 210, H = 297, marge = 12, ecart = 8;
+  const n = parPage();
+  const hauteurCase = (H - 2 * marge - (n - 1) * ecart) / n;
+  const largeurCase = L - 2 * marge;
+
+  const rogner = document.querySelector('input[name="ajust"]:checked').value === "rogner";
+
+  images.forEach((im, i) => {
+    if (i > 0 && i % n === 0) doc.addPage();
+    const rang = i % n;
+    const yCase = marge + rang * (hauteurCase + ecart);
+
+    if (rogner) {
+      // Toutes les images remplissent exactement la même case (le surplus est rogné au centre)
+      doc.addImage(recadrer(im, largeurCase, hauteurCase), "JPEG", marge, yCase, largeurCase, hauteurCase);
+    } else {
+      // Image entière, proportions conservées, centrée dans la case
+      const ratio = Math.min(largeurCase / im.largeur, hauteurCase / im.hauteur);
+      const w = im.largeur * ratio;
+      const h = im.hauteur * ratio;
+      doc.addImage(im.dataUrl, "JPEG", marge + (largeurCase - w) / 2, yCase + (hauteurCase - h) / 2, w, h);
+    }
+  });
+  return doc;
+}
+
+/* ================== ENREGISTRER ================== */
+$("btnEnregistrer").addEventListener("click", () => {
+  try {
+    genererPdf().save("images.pdf");
+    afficher("PDF enregistré.", "ok");
+  } catch (e) {
+    afficher("Erreur lors de la création du PDF.", "erreur");
+  }
+});
+
+/* ================== ENVOYER ================== */
+$("btnEnvoyer").addEventListener("click", async () => {
+  const email = $("email").value.trim();
+  if (!$("email").checkValidity() || email === "") {
+    afficher("Saisissez une adresse e-mail valide.", "erreur");
+    $("email").focus();
+    return;
+  }
+  if (!WEBHOOK_URL) {
+    afficher("Envoi non configuré : renseignez WEBHOOK_URL dans le fichier.", "erreur");
+    return;
+  }
+  const bouton = $("btnEnvoyer");
+  bouton.disabled = true;
+  afficher("Envoi en cours…");
+  try {
+    const blob = genererPdf().output("blob");
+    const donnees = new FormData();
+    donnees.append("email", email);
+    donnees.append("file", blob, "images.pdf");
+    const reponse = await fetch(WEBHOOK_URL, { method: "POST", body: donnees });
+    if (!reponse.ok) throw new Error("HTTP " + reponse.status);
+    afficher("Opération effectuée et transmise à " + email, "ok");
+  } catch (e) {
+    afficher("Échec de l'envoi : " + e.message, "erreur");
+  } finally {
+    bouton.disabled = images.length === 0;
+  }
+});
+
+function afficher(texte, type) {
+  message.textContent = texte;
+  message.className = type || "";
+  message.setAttribute("role", type ? "alert" : "status");
+  // Une alerte (réussite ou erreur) est ramenée à l'écran pour être bien vue
+  if (type && texte) message.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+dessiner();
+
+/* Installation comme application : enregistre le service worker (uniquement en http/https) */
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  navigator.serviceWorker.register("/sw.js").catch(() => {});
+}
+</script>
+</body>
+</html>
